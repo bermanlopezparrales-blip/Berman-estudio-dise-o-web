@@ -3,179 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Berman Estudio - Diseño Web y Digital Profesional" />
-    <title>Berman Estudio</title>
-    
-    <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    
-    <!-- Preconnect para CDN -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    
-    <!-- Tailwind CSS desde CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <!-- Schema.org Structured Data: ProfessionalService -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "ProfessionalService",
-      "name": "Berman Estudio - Diseño Web y Aplicaciones Digitales",
-      "image": "https://bermanestudio.dev/logo.png",
-      "description": "Desarrollo de páginas web, aplicaciones y soluciones digitales personalizadas en Costa Rica y remoto",
-      "serviceType": "Diseño web y desarrollo de aplicaciones",
-      "hasOfferCatalog": {
-        "@type": "OfferCatalog",
-        "name": "Servicios Web y Aplicaciones Digitales",
-        "itemListElement": [
-          {
-            "@type": "Offer",
-            "itemOffered": {
-              "@type": "Service",
-              "name": "Página Web Sencilla con WhatsApp y Captura de Leads"
-            },
-            "price": "390",
-            "priceCurrency": "USD"
-          },
-          {
-            "@type": "Offer",
-            "itemOffered": {
-              "@type": "Service",
-              "name": "Sitio Interactivo con Efectos 3D y Portafolio"
-            },
-            "price": "950",
-            "priceCurrency": "USD"
-          },
-          {
-            "@type": "Offer",
-            "itemOffered": {
-              "@type": "Service",
-              "name": "Portal Inmobiliario o Aplicación Web con CRM"
-            },
-            "price": "1450",
-            "priceCurrency": "USD"
-          },
-          {
-            "@type": "Offer",
-            "itemOffered": {
-              "@type": "Service",
-              "name": "Aplicación Web Empresarial con CRM y Chatbot Gemini"
-            },
-            "price": "2200",
-            "priceCurrency": "USD"
-          }
-        ]
-      }
-    }
-    </script>
-
-    <!-- Schema.org Structured Data: FAQPage Rich Snippets -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "¿Cuánto cuesta una página web o aplicación con CRM?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Las páginas sencillas con WhatsApp y captura de leads inician desde $390 USD; experiencias interactivas 3D desde $950 USD; portales inmobiliarios y aplicaciones con CRM desde $1,450 USD; y soluciones con chatbots y automatización Gemini desde $2,200 USD."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "¿Cuánto tiempo toma desarrollar y lanzar mi proyecto?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Los plazos promedio son de 1 a 2 semanas para páginas sencillas, 2 a 4 semanas para sitios 3D, 3 a 5 semanas para portales inmobiliarios o sistemas con CRM, y 4 a 8 semanas para plataformas con automatización e IA."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "¿Cómo funcionan las formas de pago y el adelanto?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Trabajamos con 50% al iniciar el proyecto y 50% contra entrega antes de la publicación. Aceptamos SINPE Móvil, transferencia bancaria en colones o dólares y enlace de pago con tarjeta."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "¿Qué necesito tener listo para empezar?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Basta con el objetivo del sitio, nombre o logotipo, lista principal de servicios o productos, datos de contacto (WhatsApp y correo) y las fotos disponibles."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "¿El dominio y el alojamiento (hosting) van incluidos?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Recomendamos que el dominio propio quede registrado a nombre del cliente. Orientamos en la compra y realizamos toda la configuración técnica, SSL y publicación."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "¿Cómo reviso los avances antes de publicar la página?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Compartimos un enlace de pruebas privado para validar textos, diseño, formularios, velocidad y enlaces a WhatsApp o correo desde celular y computadora."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "¿Qué ocurre si después necesito cambios o nuevas funciones?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Puedes contratar un plan mensual de mantenimiento y soporte continuo o solicitar horas sueltas para ajustes puntuales sin mensualidad."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "¿Atienden proyectos fuera de Guanacaste y en inglés?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Sí. Trabajamos de forma 100% remota con clientes en toda Costa Rica y el extranjero por videollamada y WhatsApp, incluyendo desarrollo bilingüe español e inglés."
-          }
-        }
-      ]
-    }
-    </script>
-  </head>
-  <body class="bg-[#F6F8FB] text-[#0F172A] antialiased selection:bg-[#1D4ED8]/15 selection:text-[#1D4ED8]">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
-      const App = () => {
-        return React.createElement('div', { className: 'min-h-screen bg-black text-white' },
-          React.createElement('header', { className: 'p-6 border-b border-gray-800' },
-            React.createElement('h1', { className: 'text-2xl font-bold' }, 'Berman Estudio')
-          ),
-          React.createElement('main', { className: 'container mx-auto p-6' },
-            React.createElement('p', null, 'Bienvenido a Berman Studio - Diseño Web y Digital')
-          )
-        )
-      }
-      
-      ReactDOM.createRoot(document.getElementById('root')).render(
-        React.createElement(App)
-      )
-    </script>
-    
-    <!-- Estilos básicos -->
-    <style>
-      * { margin: 0; padding: 0; box-sizing: border-box; }
-      body { font-family: system-ui, -apple-system, sans-serif; }
-    </style>
-=======
-    <title>Berman Estudio Digital — Páginas Web, Apps 3D, CRM y Gemini</title>
     <meta
       name="description"
       content="Diseñamos páginas web sencillas y 3D, portales inmobiliarios, aplicaciones con CRM y chatbots con Gemini. Cotiza en línea y agenda una cita gratis."
     />
+    <title>Berman Estudio Digital — Páginas Web, Apps 3D, CRM y Gemini</title>
     <meta
       name="keywords"
       content="diseño web Costa Rica, páginas web Guanacaste, páginas web bienes raíces, CRM inmobiliario, chatbot Gemini, desarrollo web 3D, Estudio Berman Creaciones, Berman Estudio Digital"
@@ -360,10 +192,9 @@
         ]
       }
     </script>
+    <script type="module" src="/src/main.tsx"></script>
   </head>
   <body class="bg-[#F6F8FB] text-[#0F172A] antialiased selection:bg-[#1D4ED8]/15 selection:text-[#1D4ED8]">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
->>>>>>> e26d28b4fee27cd1c86d06abfea7f738b524e306
   </body>
 </html>
