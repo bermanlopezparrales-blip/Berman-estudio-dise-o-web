@@ -1,0 +1,616 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'bermanlopezparrales@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidSource(val) {
+      return val in ['Directo', 'Google', 'Facebook / Instagram', 'WhatsApp', 'LinkedIn', 'Referido', 'Otro'];
+    }
+
+    function isValidDevice(val) {
+      return val in ['Móvil', 'Escritorio', 'Tablet'];
+    }
+
+    function isValidAnalyticsSession(data) {
+      return data.keys().hasAll([
+          'sessionId', 'source', 'referrer', 'utmSource', 'utmCampaign',
+          'deviceType', 'browser', 'language', 'timezone', 'landingPath',
+          'durationSeconds', 'pageViews', 'whatsappClicks', 'emailClicks',
+          'quoteStarts', 'sectionsViewed', 'createdAt', 'lastSeenAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId', 'source', 'referrer', 'utmSource', 'utmCampaign',
+          'deviceType', 'browser', 'language', 'timezone', 'landingPath',
+          'durationSeconds', 'pageViews', 'whatsappClicks', 'emailClicks',
+          'quoteStarts', 'sectionsViewed', 'createdAt', 'lastSeenAt'
+        ]) &&
+        isValidId(data.sessionId) &&
+        isValidSource(data.source) &&
+        data.referrer is string && data.referrer.size() <= 240 &&
+        data.utmSource is string && data.utmSource.size() <= 80 &&
+        data.utmCampaign is string && data.utmCampaign.size() <= 100 &&
+        isValidDevice(data.deviceType) &&
+        data.browser is string && data.browser.size() <= 60 &&
+        data.language is string && data.language.size() <= 24 &&
+        data.timezone is string && data.timezone.size() <= 64 &&
+        data.landingPath is string && data.landingPath.size() <= 160 &&
+        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.pageViews is number && data.pageViews >= 1 && data.pageViews <= 500 &&
+        data.whatsappClicks is number && data.whatsappClicks >= 0 && data.whatsappClicks <= 200 &&
+        data.emailClicks is number && data.emailClicks >= 0 && data.emailClicks <= 200 &&
+        data.quoteStarts is number && data.quoteStarts >= 0 && data.quoteStarts <= 200 &&
+        data.sectionsViewed is list && data.sectionsViewed.size() <= 12 &&
+        (data.sectionsViewed.size() == 0 || data.sectionsViewed[0] is string) &&
+        data.createdAt is timestamp &&
+        data.lastSeenAt is timestamp;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['sessionId', 'type', 'label', 'source', 'deviceType', 'createdAt']) &&
+        data.keys().hasOnly(['sessionId', 'type', 'label', 'source', 'deviceType', 'createdAt']) &&
+        isValidId(data.sessionId) &&
+        data.type in [
+          'page_view', 'section_view', 'whatsapp_click', 'email_click',
+          'portfolio_open', 'quote_submit', 'lead_submit', 'chatbot_open'
+        ] &&
+        data.label is string && data.label.size() <= 160 &&
+        data.source is string && data.source.size() <= 60 &&
+        isValidDevice(data.deviceType) &&
+        data.createdAt == request.time;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll([
+          'name', 'email', 'phone', 'company', 'serviceInterest', 'message',
+          'source', 'sessionId', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'email', 'phone', 'company', 'serviceInterest', 'message',
+          'source', 'sessionId', 'status', 'notes', 'followUpDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        isValidEmail(data.email) &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.company is string && data.company.size() <= 120 &&
+        data.serviceInterest is string && data.serviceInterest.size() <= 120 &&
+        data.message is string && data.message.size() <= 1200 &&
+        data.source is string && data.source.size() <= 80 &&
+        data.sessionId is string && data.sessionId.size() <= 120 &&
+        data.status in ['nuevo', 'contactado', 'cotizado', 'cerrado'] &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        (!('followUpDate' in data) || (
+          data.followUpDate is string && (
+            data.followUpDate == '' ||
+            data.followUpDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          )
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuote(data) {
+      return data.keys().hasAll([
+          'clientName', 'clientEmail', 'clientPhone', 'businessType', 'projectType',
+          'pagesCount', 'extras', 'urgency', 'estimatedUsd', 'estimatedWeeks',
+          'aiRecommendation', 'source', 'sessionId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clientName', 'clientEmail', 'clientPhone', 'businessType', 'projectType',
+          'pagesCount', 'extras', 'urgency', 'estimatedUsd', 'estimatedWeeks',
+          'aiRecommendation', 'source', 'sessionId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120 &&
+        isValidEmail(data.clientEmail) &&
+        data.clientPhone is string && data.clientPhone.size() <= 40 &&
+        data.businessType is string && data.businessType.size() <= 120 &&
+        data.projectType is string && data.projectType.size() <= 120 &&
+        data.pagesCount is number && data.pagesCount >= 1 && data.pagesCount <= 50 &&
+        data.extras is list && data.extras.size() <= 10 &&
+        (data.extras.size() == 0 || data.extras[0] is string) &&
+        data.urgency in ['normal', 'prioritario'] &&
+        data.estimatedUsd is number && data.estimatedUsd >= 100 && data.estimatedUsd <= 100000 &&
+        data.estimatedWeeks is string && data.estimatedWeeks.size() <= 40 &&
+        data.aiRecommendation is string && data.aiRecommendation.size() <= 800 &&
+        data.source is string && data.source.size() <= 80 &&
+        data.sessionId is string && data.sessionId.size() <= 120 &&
+        data.status in ['pendiente', 'enviada', 'aprobada', 'archivada'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['whatsappNumber', 'contactEmail', 'agencyLocation', 'usdToCrc', 'updatedAt']) &&
+        data.keys().hasOnly(['whatsappNumber', 'contactEmail', 'agencyLocation', 'usdToCrc', 'updatedAt']) &&
+        data.whatsappNumber is string && data.whatsappNumber.size() >= 8 && data.whatsappNumber.size() <= 24 &&
+        isValidEmail(data.contactEmail) &&
+        data.agencyLocation is string && data.agencyLocation.size() <= 120 &&
+        data.usdToCrc is number && data.usdToCrc >= 300 && data.usdToCrc <= 1000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidPromoSettings(data) {
+      return data.keys().hasAll([
+          'active', 'badge', 'title', 'description', 'bonusText',
+          'promoCode', 'validUntilLabel', 'ctaLabel', 'displayMode', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'active', 'badge', 'title', 'description', 'bonusText',
+          'promoCode', 'validUntilLabel', 'ctaLabel', 'displayMode', 'updatedAt'
+        ]) &&
+        data.active is bool &&
+        data.badge is string && data.badge.size() >= 2 && data.badge.size() <= 60 &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.bonusText is string && data.bonusText.size() <= 220 &&
+        data.promoCode is string && data.promoCode.size() <= 40 &&
+        data.validUntilLabel is string && data.validUntilLabel.size() <= 80 &&
+        data.ctaLabel is string && data.ctaLabel.size() >= 2 && data.ctaLabel.size() <= 40 &&
+        data.displayMode in ['barra', 'barra_y_destacado'] &&
+        data.updatedAt == request.time;
+    }
+
+    // Admin registry (read own doc only, never writable from client)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // Anonymous web analytics sessions (no PII)
+    match /analytics_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(sessionId) &&
+        isValidAnalyticsSession(incoming()) &&
+        incoming().sessionId == sessionId &&
+        incoming().durationSeconds == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().lastSeenAt == request.time;
+      allow update: if isValidId(sessionId) &&
+        isValidAnalyticsSession(incoming()) &&
+        (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'durationSeconds', 'pageViews', 'whatsappClicks', 'emailClicks',
+              'quoteStarts', 'sectionsViewed', 'lastSeenAt'
+            ]) &&
+            incoming().sessionId == existing().sessionId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().durationSeconds >= existing().durationSeconds &&
+            incoming().pageViews >= existing().pageViews &&
+            incoming().whatsappClicks >= existing().whatsappClicks &&
+            incoming().emailClicks >= existing().emailClicks &&
+            incoming().quoteStarts >= existing().quoteStarts &&
+            incoming().lastSeenAt == request.time
+          )
+        );
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // Append-only interaction events (no PII)
+    match /analytics_events/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming());
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // CRM Leads (PII strictly restricted to admin)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        incoming().status == 'nuevo' &&
+        incoming().notes == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'followUpDate', 'updatedAt']) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    // Automated Quotes (PII strictly restricted to admin)
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(quoteId) &&
+        isValidQuote(incoming()) &&
+        incoming().status == 'pendiente' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(quoteId) &&
+        isValidQuote(incoming()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(quoteId) && isAdmin();
+    }
+
+    function isOwner(uid) {
+      return isEmailVerified() && request.auth.uid == uid;
+    }
+
+    function isValidLogisticsProfile(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'email', 'clientType', 'businessName', 'contactName',
+          'taxId', 'whatsapp', 'baseZone', 'baseAddress', 'baseGps',
+          'productTypes', 'customProduct', 'frequency', 'monthlyPackagesEst',
+          'preferredPaymentScope', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'email', 'clientType', 'businessName', 'contactName',
+          'taxId', 'whatsapp', 'baseZone', 'baseAddress', 'baseGps',
+          'productTypes', 'customProduct', 'frequency', 'monthlyPackagesEst',
+          'preferredPaymentScope', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        isValidEmail(data.email) &&
+        data.clientType in ['independiente', 'emprendedor', 'empresa'] &&
+        data.businessName is string && data.businessName.size() <= 140 &&
+        data.contactName is string && data.contactName.size() >= 2 && data.contactName.size() <= 120 &&
+        data.taxId is string && data.taxId.size() <= 40 &&
+        data.whatsapp is string && data.whatsapp.size() <= 40 &&
+        data.baseZone is string && data.baseZone.size() <= 80 &&
+        data.baseAddress is string && data.baseAddress.size() <= 240 &&
+        data.baseGps is string && data.baseGps.size() <= 240 &&
+        data.productTypes is list && data.productTypes.size() <= 10 &&
+        (data.productTypes.size() == 0 || data.productTypes[0] is string) &&
+        data.customProduct is string && data.customProduct.size() <= 200 &&
+        data.frequency in ['ocasional', 'semanal', 'varias-semana', 'diaria', 'mensual-corp'] &&
+        data.monthlyPackagesEst is number && data.monthlyPackagesEst >= 1 && data.monthlyPackagesEst <= 5000 &&
+        data.preferredPaymentScope in ['viaje-completo', 'por-parada'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLogisticsShipment(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ownerEmail', 'code', 'route', 'productCategory',
+          'senderZone', 'senderName', 'senderPhone', 'pickupGps',
+          'scheduledDate', 'scheduledWindow', 'status', 'step',
+          'distanceRemainingKm', 'totalRouteKm', 'totalTripCostCrc',
+          'perPackageAvgCrc', 'packagesCount', 'deliveredCount',
+          'paymentScope', 'paymentMethod', 'paymentStatus', 'stops',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'ownerEmail', 'code', 'route', 'productCategory',
+          'senderZone', 'senderName', 'senderPhone', 'pickupGps',
+          'scheduledDate', 'scheduledWindow', 'status', 'step',
+          'distanceRemainingKm', 'totalRouteKm', 'totalTripCostCrc',
+          'perPackageAvgCrc', 'packagesCount', 'deliveredCount',
+          'paymentScope', 'paymentMethod', 'paymentStatus', 'stops',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        isValidEmail(data.ownerEmail) &&
+        data.code is string && data.code.size() >= 3 && data.code.size() <= 32 &&
+        data.route is string && data.route.size() <= 200 &&
+        data.productCategory is string && data.productCategory.size() <= 100 &&
+        data.senderZone is string && data.senderZone.size() <= 200 &&
+        data.senderName is string && data.senderName.size() <= 120 &&
+        data.senderPhone is string && data.senderPhone.size() <= 40 &&
+        data.pickupGps is string && data.pickupGps.size() <= 240 &&
+        data.scheduledDate is string && data.scheduledDate.size() <= 24 &&
+        data.scheduledWindow is string && data.scheduledWindow.size() <= 60 &&
+        data.status is string && data.status.size() <= 200 &&
+        data.step is number && data.step >= 1 && data.step <= 5 &&
+        data.distanceRemainingKm is number && data.distanceRemainingKm >= 0 && data.distanceRemainingKm <= 500 &&
+        data.totalRouteKm is number && data.totalRouteKm >= 0 && data.totalRouteKm <= 500 &&
+        data.totalTripCostCrc is number && data.totalTripCostCrc >= 0 && data.totalTripCostCrc <= 5000000 &&
+        data.perPackageAvgCrc is number && data.perPackageAvgCrc >= 0 && data.perPackageAvgCrc <= 2000000 &&
+        data.packagesCount is number && data.packagesCount >= 1 && data.packagesCount <= 20 &&
+        data.deliveredCount is number && data.deliveredCount >= 0 && data.deliveredCount <= 20 &&
+        data.paymentScope in ['viaje-completo', 'por-parada'] &&
+        data.paymentMethod in ['tarjeta', 'efectivo'] &&
+        data.paymentStatus is string && data.paymentStatus.size() <= 180 &&
+        data.stops is list && data.stops.size() >= 1 && data.stops.size() <= 20 &&
+        data.stops[0] is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLogisticsNotification(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'shipmentCode', 'target', 'recipientLabel',
+          'phone', 'kind', 'message', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'shipmentCode', 'target', 'recipientLabel',
+          'phone', 'kind', 'message', 'createdAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.shipmentCode is string && data.shipmentCode.size() >= 3 && data.shipmentCode.size() <= 32 &&
+        data.target in ['remitente', 'destinatario'] &&
+        data.recipientLabel is string && data.recipientLabel.size() <= 140 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.kind in ['alerta-1km', 'entregado', 'agendado'] &&
+        data.message is string && data.message.size() <= 500 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidAutomationSettings(data) {
+      return data.keys().hasAll([
+          'enabled', 'dailySummaryEnabled', 'dailySummaryTime', 'timezone',
+          'notifyEmail', 'notifyWhatsapp', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'enabled', 'dailySummaryEnabled', 'dailySummaryTime', 'timezone',
+          'notifyEmail', 'notifyWhatsapp', 'updatedAt'
+        ]) &&
+        data.enabled is bool &&
+        data.dailySummaryEnabled is bool &&
+        data.dailySummaryTime is string && data.dailySummaryTime.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+        data.timezone is string && data.timezone.size() >= 3 && data.timezone.size() <= 64 &&
+        isValidEmail(data.notifyEmail) &&
+        data.notifyWhatsapp is string && data.notifyWhatsapp.size() >= 8 && data.notifyWhatsapp.size() <= 24 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'refCode', 'clientName', 'clientEmail', 'clientPhone', 'company',
+          'projectType', 'modality', 'dateIso', 'timeSlot', 'timeLabel',
+          'bookingCategory', 'promoCode', 'promoTitle', 'notes',
+          'originSource', 'deviceType', 'sessionId',
+          'emailStatus', 'whatsappStatus', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'refCode', 'clientName', 'clientEmail', 'clientPhone', 'company',
+          'projectType', 'modality', 'dateIso', 'timeSlot', 'timeLabel',
+          'bookingCategory', 'promoCode', 'promoTitle', 'notes',
+          'originSource', 'deviceType', 'sessionId',
+          'emailStatus', 'whatsappStatus', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.refCode is string && data.refCode.matches('^BER-[0-9]{4}$') &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120 &&
+        isValidEmail(data.clientEmail) &&
+        data.clientPhone is string && data.clientPhone.size() <= 40 &&
+        data.company is string && data.company.size() <= 120 &&
+        data.projectType is string && data.projectType.size() <= 120 &&
+        data.modality in ['videollamada', 'llamada', 'presencial'] &&
+        data.dateIso is string && data.dateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.timeSlot is string && data.timeSlot.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+        data.timeLabel is string && data.timeLabel.size() <= 24 &&
+        data.bookingCategory in ['promocion', 'trabajo_sin_promocion'] &&
+        data.promoCode is string && data.promoCode.size() <= 40 &&
+        data.promoTitle is string && data.promoTitle.size() <= 120 &&
+        data.notes is string && data.notes.size() <= 800 &&
+        data.originSource is string && data.originSource.size() <= 80 &&
+        data.deviceType is string && data.deviceType.size() <= 24 &&
+        data.sessionId is string && data.sessionId.size() <= 120 &&
+        data.emailStatus in ['enviado', 'pendiente_config', 'error'] &&
+        data.whatsappStatus in ['enviado', 'pendiente_config', 'error'] &&
+        data.status in ['agendada', 'confirmada', 'completada', 'cancelada'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationLog(data) {
+      return data.keys().hasAll([
+          'kind', 'appointmentRef', 'bookingCategory', 'channel',
+          'recipient', 'status', 'detail', 'summaryText', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'kind', 'appointmentRef', 'bookingCategory', 'channel',
+          'recipient', 'status', 'detail', 'summaryText', 'createdAt'
+        ]) &&
+        data.kind in ['nueva_reunion', 'resumen_diario_5pm', 'prueba_manual'] &&
+        data.appointmentRef is string && data.appointmentRef.size() >= 3 && data.appointmentRef.size() <= 48 &&
+        data.bookingCategory in ['promocion', 'trabajo_sin_promocion', 'resumen'] &&
+        data.channel in ['correo', 'whatsapp'] &&
+        data.recipient is string && data.recipient.size() <= 160 &&
+        data.status in ['enviado', 'pendiente_config', 'error'] &&
+        data.detail is string && data.detail.size() <= 240 &&
+        data.summaryText is string && data.summaryText.size() <= 1200 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['testimonials', 'faqs', 'updatedAt']) &&
+        data.keys().hasOnly(['testimonials', 'faqs', 'updatedAt']) &&
+        data.testimonials is list && data.testimonials.size() >= 1 && data.testimonials.size() <= 12 &&
+        data.faqs is list && data.faqs.size() >= 1 && data.faqs.size() <= 20 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAvailabilitySettings(data) {
+      return data.keys().hasAll(['blockedDates', 'blockedWeekdays', 'disabledSlots', 'updatedAt']) &&
+        data.keys().hasOnly(['blockedDates', 'blockedWeekdays', 'disabledSlots', 'updatedAt']) &&
+        data.blockedDates is list && data.blockedDates.size() <= 120 &&
+        data.blockedWeekdays is list && data.blockedWeekdays.size() <= 7 &&
+        data.disabledSlots is list && data.disabledSlots.size() <= 10 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidCatalogSettings(data) {
+      return data.keys().hasAll(['portfolio', 'servicePrices', 'maintenancePrices', 'hourlyRateUsd', 'updatedAt']) &&
+        data.keys().hasOnly(['portfolio', 'servicePrices', 'maintenancePrices', 'hourlyRateUsd', 'updatedAt']) &&
+        data.portfolio is list && data.portfolio.size() <= 24 &&
+        data.servicePrices is map &&
+        data.maintenancePrices is map &&
+        data.hourlyRateUsd is number && data.hourlyRateUsd >= 10 && data.hourlyRateUsd <= 500 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidBookedSlot(data) {
+      return data.keys().hasAll(['dateIso', 'timeSlot', 'source', 'createdAt']) &&
+        data.keys().hasOnly(['dateIso', 'timeSlot', 'source', 'createdAt']) &&
+        data.dateIso is string && data.dateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.timeSlot is string && data.timeSlot.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+        data.source in ['cliente', 'admin'] &&
+        data.createdAt == request.time;
+    }
+
+    // Public site contact, promo, CMS & availability configuration (automation config strictly owner/admin)
+    match /site_settings/{docId} {
+      allow get: if isValidId(docId) && (docId != 'automation' || isAdmin());
+      allow list: if false;
+      allow create, update: if isValidId(docId) && isAdmin() && (
+        (docId == 'contact' && isValidSiteSettings(incoming())) ||
+        (docId == 'promo' && isValidPromoSettings(incoming())) ||
+        (docId == 'automation' && isValidAutomationSettings(incoming())) ||
+        (docId == 'content' && isValidSiteContent(incoming())) ||
+        (docId == 'availability' && isValidAvailabilitySettings(incoming())) ||
+        (docId == 'catalog' && isValidCatalogSettings(incoming()))
+      );
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // Non-PII occupied calendar slot markers so public calendar can block booked times safely
+    match /booked_slots/{slotId} {
+      allow get: if isValidId(slotId) && slotId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}$');
+      allow list: if request.query.limit <= 250;
+      allow create: if isValidId(slotId) &&
+        slotId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}$') &&
+        isValidBookedSlot(incoming()) &&
+        (isAdmin() || incoming().source == 'cliente');
+      allow update: if false;
+      allow delete: if isValidId(slotId) && isAdmin();
+    }
+
+    // Project appointments with promo / standard classification (PII strictly restricted to admin)
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().status == 'agendada' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookingCategory', 'status', 'emailStatus', 'whatsappStatus', 'updatedAt'
+        ]) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(appointmentId) && isAdmin();
+    }
+
+    // Append-only notification telemetry logs (read/manage strictly by owner/admin)
+    match /notification_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) &&
+        isValidNotificationLog(incoming()) &&
+        (isAdmin() || incoming().kind == 'nueva_reunion');
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Logistics user profiles (private per Gmail account; owner/admin can inspect all)
+    match /logistics_profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLogisticsProfile(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isEmailVerified() &&
+        isValidLogisticsProfile(incoming()) &&
+        (isOwner(userId) || isAdmin()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'clientType', 'businessName', 'contactName', 'taxId', 'whatsapp',
+          'baseZone', 'baseAddress', 'baseGps', 'productTypes', 'customProduct',
+          'frequency', 'monthlyPackagesEst', 'preferredPaymentScope', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Logistics shipments (strictly isolated by ownerUid; owner/admin can list all for analytics)
+    match /logistics_shipments/{shipmentId} {
+      allow get: if isValidId(shipmentId) && isEmailVerified() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isEmailVerified() && (
+        isAdmin() || resource.data.ownerUid == request.auth.uid
+      );
+      allow create: if isValidId(shipmentId) &&
+        isEmailVerified() &&
+        isValidLogisticsShipment(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().ownerEmail == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(shipmentId) &&
+        isEmailVerified() &&
+        isValidLogisticsShipment(incoming()) &&
+        (existing().ownerUid == request.auth.uid || isAdmin()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'step', 'distanceRemainingKm', 'deliveredCount', 'stops', 'updatedAt'
+        ]);
+      allow delete: if isValidId(shipmentId) && isAdmin();
+    }
+
+    // Logistics notifications (append-only, isolated per ownerUid)
+    match /logistics_notifications/{notifId} {
+      allow get: if isValidId(notifId) && isEmailVerified() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isEmailVerified() && (
+        isAdmin() || resource.data.ownerUid == request.auth.uid
+      );
+      allow create: if isValidId(notifId) &&
+        isEmailVerified() &&
+        isValidLogisticsNotification(incoming()) &&
+        incoming().ownerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+  }
+}
