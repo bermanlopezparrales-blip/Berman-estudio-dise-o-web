@@ -1,6 +1,14 @@
 node_modules/
 build/
-dist/
+# No excluiremos dist/ para GitHub Pages - añade !dist/ arriba de esta línea si quieres incluirlo en Git
+!dist/
+
+node_modules/
+build/
+coverage/
+.DS_Store
+*.log
+.env*
 coverage/
 .DS_Store
 *.log
