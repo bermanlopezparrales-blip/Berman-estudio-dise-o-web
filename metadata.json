@@ -1,6 +1,0 @@
-{
-  "name": "Berman Estudio Digital",
-  "description": "Agencia digital para empresas, bienes raíces y profesionales independientes: páginas web sencillas y 3D, aplicaciones con CRM, chatbots con Gemini, cotizador automático y panel de estadísticas en tiempo real.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

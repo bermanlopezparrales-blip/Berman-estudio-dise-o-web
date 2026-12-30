@@ -1,4 +1,2 @@
 User-agent: *
 Allow: /
-
-Sitemap: https:// bermanlopezparrales-blip.github.io/Berman-estudio-diseno-web/sitemap.xml
